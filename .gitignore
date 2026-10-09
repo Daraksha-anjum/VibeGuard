@@ -1,0 +1,69 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+.venv/
+venv/
+ENV/
+.env
+.env.local
+.env.*.local
+
+# Node & Frontend
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+*.local
+
+# Databases
+*.db
+*.sqlite
+*.sqlite3
+backend/*.db
+demo-target/working/*.db
+demo-target/vulnerable/*.db
+
+# IDE & Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS Files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Logs & Runtime
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Test & Coverage
+.pytest_cache/
+.coverage
+htmlcov/
+.nyc_output/
+
+# Build & Cache
+.cache/
+.tmp/
+dist/
+build/
+
+# Secrets & Credentials
+*.pem
+*.key
+credentials.json
+service-account.json

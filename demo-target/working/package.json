@@ -1,0 +1,13 @@
+{
+  "name": "vibe-notes-demo-target",
+  "version": "1.0.0",
+  "description": "Intentionally vulnerable AI-generated notes application for VibeGuard security verification",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "jsonwebtoken": "8.5.1",
+    "minimist": "1.2.5"
+  }
+}

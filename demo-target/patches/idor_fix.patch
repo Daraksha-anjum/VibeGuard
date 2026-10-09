@@ -1,0 +1,9 @@
+--- server.js
++++ server.js
+@@ -151,3 +151,7 @@
+-      // VULNERABLE CODE: Missing owner check!
+-      // Returns any note directly to any authenticated user
++      // Authorization Check: ensure requested note belongs to authenticated user
++      if (note.owner_id !== userSession.userId) {
++        return sendJson(res, 403, { error: 'Forbidden: Access denied to private resource' });
++      }

@@ -1,0 +1,122 @@
+import json
+import asyncio
+from pathlib import Path
+from typing import List
+from datetime import datetime, timezone
+from sqlmodel import Session, select
+
+from app.models import Scan, Finding, ScanScoreSnapshot
+from app.db import engine
+from app.core.events import event_bus
+from app.core.scoring import ScoringEngine
+from app.scanners.headers import HeaderScanner
+from app.scanners.secrets import SecretScanner
+from app.scanners.dependencies import DependencyScanner
+from app.scanners.routes_static import RouteStaticScanner
+from app.scanners.baas_probes import BaaSProbeScanner
+
+class ScanOrchestrator:
+    """
+    Coordinates execution of all deterministic scanners, persists findings to DB,
+    computes deterministic scores, and streams real-time updates via SSE.
+    """
+
+    def __init__(self):
+        self.scanners = [
+            HeaderScanner(),
+            SecretScanner(),
+            DependencyScanner(),
+            RouteStaticScanner(),
+            BaaSProbeScanner()
+        ]
+
+    async def execute_scan(self, scan_id: int, repo_dir: Path | None = None):
+        target_url = ""
+        with Session(engine) as session:
+            scan = session.get(Scan, scan_id)
+            if not scan:
+                return
+
+            scan.status = "running"
+            scan.started_at = datetime.now(timezone.utc)
+            target_url = scan.target_url
+            session.add(scan)
+            session.commit()
+
+        all_findings: List[Finding] = []
+        total_scanners = len(self.scanners)
+
+        for idx, scanner in enumerate(self.scanners, start=1):
+            # 1. Notify scanner started
+            await event_bus.publish(scan_id, "scanner_started", {
+                "scanner": scanner.name,
+                "progress": f"{idx}/{total_scanners}",
+                "message": f"Running {scanner.name} scanner..."
+            })
+
+            # Small async yield to allow real-time UI progression
+            await asyncio.sleep(0.2)
+
+            try:
+                # 2. Run deterministic scanner
+                findings = await scanner.scan(scan_id, target_url, repo_dir)
+
+                # 3. Persist and stream each finding
+                saved_findings = []
+                with Session(engine) as session:
+                    for f in findings:
+                        session.add(f)
+                    session.commit()
+                    for f in findings:
+                        session.refresh(f)
+                        saved_findings.append(f)
+
+                for f in saved_findings:
+                    all_findings.append(f)
+                    await event_bus.publish(scan_id, "finding_found", {
+                        "id": f.id,
+                        "scanner": f.scanner,
+                        "title": f.title,
+                        "severity": f.severity,
+                        "confidence": f.confidence,
+                        "location": f.location,
+                        "status": f.status
+                    })
+
+                # 4. Stream updated score
+                current_score = ScoringEngine.calculate_score(all_findings)
+                await event_bus.publish(scan_id, "score_update", {
+                    "score": current_score.score,
+                    "counts": current_score.counts_by_confidence
+                })
+
+            except Exception as e:
+                await event_bus.publish(scan_id, "scanner_error", {
+                    "scanner": scanner.name,
+                    "error": str(e)
+                })
+
+        # 5. Complete scan and save 'before' score snapshot
+        score_breakdown = ScoringEngine.calculate_score(all_findings)
+        with Session(engine) as session:
+            scan = session.get(Scan, scan_id)
+            if scan:
+                scan.status = "completed"
+                scan.finished_at = datetime.now(timezone.utc)
+                session.add(scan)
+
+                snapshot = ScanScoreSnapshot(
+                    scan_id=scan.id,
+                    label="before",
+                    score=score_breakdown.score,
+                    counts_json=json.dumps(score_breakdown.counts_by_confidence)
+                )
+                session.add(snapshot)
+                session.commit()
+
+        await event_bus.publish(scan_id, "scan_complete", {
+            "scan_id": scan_id,
+            "status": "completed",
+            "findings_count": len(all_findings),
+            "final_score": score_breakdown.score
+        })
