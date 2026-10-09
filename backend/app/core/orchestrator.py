@@ -1,7 +1,8 @@
 import json
 import asyncio
+import time
 from pathlib import Path
-from typing import List
+from typing import List, Dict, Any
 from datetime import datetime, timezone
 from sqlmodel import Session, select
 
@@ -14,11 +15,13 @@ from app.scanners.secrets import SecretScanner
 from app.scanners.dependencies import DependencyScanner
 from app.scanners.routes_static import RouteStaticScanner
 from app.scanners.baas_probes import BaaSProbeScanner
+from app.scanners.semgrep_adapter import SemgrepAdapter
 
 class ScanOrchestrator:
     """
-    Coordinates execution of all deterministic scanners, persists findings to DB,
-    computes deterministic scores, and streams real-time updates via SSE.
+    Coordinates execution of all deterministic and integrated security engines,
+    tracks transparent tool execution statuses (completed, skipped, failed, timeout),
+    persists normalized findings to DB, computes deterministic scores, and streams updates via SSE.
     """
 
     def __init__(self):
@@ -27,6 +30,7 @@ class ScanOrchestrator:
             SecretScanner(),
             DependencyScanner(),
             RouteStaticScanner(),
+            SemgrepAdapter(),
             BaaSProbeScanner()
         ]
 
@@ -45,64 +49,106 @@ class ScanOrchestrator:
 
         all_findings: List[Finding] = []
         total_scanners = len(self.scanners)
+        tool_coverage_report: Dict[str, Dict[str, Any]] = {}
 
         for idx, scanner in enumerate(self.scanners, start=1):
+            scanner_name = scanner.name
+            start_time = time.time()
+
             # 1. Notify scanner started
             await event_bus.publish(scan_id, "scanner_started", {
-                "scanner": scanner.name,
+                "scanner": scanner_name,
                 "progress": f"{idx}/{total_scanners}",
-                "message": f"Running {scanner.name} scanner..."
+                "message": f"Executing {scanner_name} engine..."
             })
 
-            # Small async yield to allow real-time UI progression
-            await asyncio.sleep(0.2)
+            await asyncio.sleep(0.15)
 
             try:
-                # 2. Run deterministic scanner
-                findings = await scanner.scan(scan_id, target_url, repo_dir)
+                # 2. Execute scanner with status tracking
+                if hasattr(scanner, "scan_with_status") and scanner_name == "semgrep":
+                    findings, status, err_msg = await scanner.scan_with_status(scan_id, repo_dir)
+                else:
+                    findings = await scanner.scan(scan_id, target_url, repo_dir)
+                    status = "completed"
+                    err_msg = None
 
-                # 3. Persist and stream each finding
-                saved_findings = []
-                with Session(engine) as session:
-                    for f in findings:
-                        session.add(f)
-                    session.commit()
-                    for f in findings:
-                        session.refresh(f)
-                        saved_findings.append(f)
+                duration_ms = int((time.time() - start_time) * 1000)
 
-                for f in saved_findings:
-                    all_findings.append(f)
-                    await event_bus.publish(scan_id, "finding_found", {
-                        "id": f.id,
-                        "scanner": f.scanner,
-                        "title": f.title,
-                        "severity": f.severity,
-                        "confidence": f.confidence,
-                        "location": f.location,
-                        "status": f.status
-                    })
+                # Record tool coverage
+                tool_coverage_report[scanner_name] = {
+                    "status": status,
+                    "findings_count": len(findings),
+                    "duration_ms": duration_ms,
+                    "error": err_msg
+                }
 
-                # 4. Stream updated score
-                current_score = ScoringEngine.calculate_score(all_findings)
-                await event_bus.publish(scan_id, "score_update", {
-                    "score": current_score.score,
-                    "counts": current_score.counts_by_confidence
+                # Publish tool status update
+                await event_bus.publish(scan_id, "tool_status_update", {
+                    "scanner": scanner_name,
+                    "status": status,
+                    "findings_count": len(findings),
+                    "duration_ms": duration_ms,
+                    "error": err_msg
                 })
 
+                if status == "completed" and findings:
+                    # 3. Persist and stream each finding
+                    saved_findings = []
+                    with Session(engine) as session:
+                        for f in findings:
+                            session.add(f)
+                        session.commit()
+                        for f in findings:
+                            session.refresh(f)
+                            saved_findings.append(f)
+
+                    for f in saved_findings:
+                        all_findings.append(f)
+                        await event_bus.publish(scan_id, "finding_found", {
+                            "id": f.id,
+                            "scanner": f.scanner,
+                            "title": f.title,
+                            "severity": f.severity,
+                            "confidence": f.confidence,
+                            "location": f.location,
+                            "status": f.status
+                        })
+
+                    # 4. Stream updated score
+                    current_score = ScoringEngine.calculate_score(all_findings)
+                    await event_bus.publish(scan_id, "score_update", {
+                        "score": current_score.score,
+                        "counts": current_score.counts_by_confidence
+                    })
+
             except Exception as e:
+                tool_coverage_report[scanner_name] = {
+                    "status": "failed",
+                    "findings_count": 0,
+                    "duration_ms": int((time.time() - start_time) * 1000),
+                    "error": str(e)
+                }
                 await event_bus.publish(scan_id, "scanner_error", {
-                    "scanner": scanner.name,
+                    "scanner": scanner_name,
                     "error": str(e)
                 })
 
-        # 5. Complete scan and save 'before' score snapshot
+        # 5. Complete scan and save snapshot + tool coverage report
         score_breakdown = ScoringEngine.calculate_score(all_findings)
         with Session(engine) as session:
             scan = session.get(Scan, scan_id)
             if scan:
                 scan.status = "completed"
                 scan.finished_at = datetime.now(timezone.utc)
+                # Store coverage in scan config
+                try:
+                    cfg = json.loads(scan.config_json or "{}")
+                    cfg["tool_coverage"] = tool_coverage_report
+                    scan.config_json = json.dumps(cfg)
+                except Exception:
+                    pass
+
                 session.add(scan)
 
                 snapshot = ScanScoreSnapshot(
@@ -118,5 +164,6 @@ class ScanOrchestrator:
             "scan_id": scan_id,
             "status": "completed",
             "findings_count": len(all_findings),
-            "final_score": score_breakdown.score
+            "final_score": score_breakdown.score,
+            "tool_coverage": tool_coverage_report
         })
