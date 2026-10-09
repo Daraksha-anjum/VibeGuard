@@ -50,7 +50,16 @@ export function subscribeToScanStream(scanId: number, onEvent: (ev: { event: str
     }
   };
 
-  const customEvents = ['connected', 'scanner_started', 'finding_found', 'score_update', 'scan_complete', 'ping'];
+  const customEvents = [
+    'connected',
+    'scanner_started',
+    'tool_status_update',
+    'scanner_error',
+    'finding_found',
+    'score_update',
+    'scan_complete',
+    'ping'
+  ];
   customEvents.forEach(eventName => {
     eventSource.addEventListener(eventName, (e: any) => {
       try {

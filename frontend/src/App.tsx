@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Header } from './components/Header';
 import { ScanSetup } from './components/ScanSetup';
 import { ScoreCard } from './components/ScoreCard';
+import { ScannerCoverageBar } from './components/ScannerCoverageBar';
 import { LiveScanTimeline } from './components/LiveScanTimeline';
 import { FindingCard } from './components/FindingCard';
 import { FindingDetailModal } from './components/FindingDetailModal';
@@ -14,7 +15,7 @@ import {
   getScore,
   subscribeToScanStream
 } from './api/client';
-import { Finding, ScoreBreakdown, HealthStatus } from './types';
+import { Finding, ScoreBreakdown, HealthStatus, ToolCoverageItem } from './types';
 import { ShieldCheck, ShieldAlert, Layers } from 'lucide-react';
 
 export function App() {
@@ -23,6 +24,7 @@ export function App() {
   const [isScanning, setIsScanning] = useState(false);
   const [findings, setFindings] = useState<Finding[]>([]);
   const [score, setScore] = useState<ScoreBreakdown | null>(null);
+  const [toolCoverage, setToolCoverage] = useState<Record<string, ToolCoverageItem>>({});
   const [selectedFinding, setSelectedFinding] = useState<Finding | null>(null);
   const [currentScanner, setCurrentScanner] = useState<string>('');
   const [scannerProgress, setScannerProgress] = useState<string>('');
@@ -43,6 +45,7 @@ export function App() {
     try {
       setIsScanning(true);
       setFindings([]);
+      setToolCoverage({});
       setLogs(['Initializing security verification scan...', `Target: ${targetUrl}`]);
 
       // 1. Create Scan
@@ -54,7 +57,36 @@ export function App() {
         if (ev.event === 'scanner_started') {
           setCurrentScanner(ev.data.scanner);
           setScannerProgress(ev.data.progress);
+          setToolCoverage(prev => ({
+            ...prev,
+            [ev.data.scanner]: {
+              status: 'running',
+              findings_count: 0,
+              duration_ms: 0
+            }
+          }));
           setLogs(prev => [...prev, `[${ev.data.progress}] Starting ${ev.data.scanner.toUpperCase()} scanner...`]);
+        } else if (ev.event === 'tool_status_update') {
+          setToolCoverage(prev => ({
+            ...prev,
+            [ev.data.scanner]: {
+              status: ev.data.status,
+              findings_count: ev.data.findings_count,
+              duration_ms: ev.data.duration_ms,
+              error: ev.data.error
+            }
+          }));
+        } else if (ev.event === 'scanner_error') {
+          setToolCoverage(prev => ({
+            ...prev,
+            [ev.data.scanner]: {
+              status: 'failed',
+              findings_count: 0,
+              duration_ms: 0,
+              error: ev.data.error
+            }
+          }));
+          setLogs(prev => [...prev, `[ERROR] ${ev.data.scanner.toUpperCase()} scanner error: ${ev.data.error}`]);
         } else if (ev.event === 'finding_found') {
           setLogs(prev => [...prev, `Found ${ev.data.severity.toUpperCase()}: ${ev.data.title}`]);
           // Refresh findings
@@ -63,6 +95,9 @@ export function App() {
           getScore(scan.id).then(setScore);
         } else if (ev.event === 'scan_complete') {
           setIsScanning(false);
+          if (ev.data.tool_coverage) {
+            setToolCoverage(ev.data.tool_coverage);
+          }
           setLogs(prev => [...prev, `Scan completed with ${ev.data.findings_count} findings. Final Score: ${ev.data.final_score}`]);
           getFindings(scan.id).then(setFindings);
           getScore(scan.id).then(setScore);
@@ -92,6 +127,9 @@ export function App() {
             <ScoreCard score={score} />
           </div>
         </div>
+
+        {/* Security Engine Execution Coverage */}
+        <ScannerCoverageBar coverage={toolCoverage} isScanning={isScanning} />
 
         {/* Live Telemetry Stream */}
         <LiveScanTimeline

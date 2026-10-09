@@ -27,7 +27,7 @@ def run_demo():
     print("\n[2/4] Starting Demo Target on http://localhost:5001 ...")
     demo_target_script = str(BASE_DIR / "demo-target" / "working" / "server.js")
     demo_proc = subprocess.Popen(
-        [NODE_EXE, demo_target_script],
+        [NODE_EXE, "--watch", demo_target_script],
         cwd=str(BASE_DIR / "demo-target" / "working")
     )
 

@@ -84,3 +84,22 @@ class ExploitPolicyEngine:
         is_valid, violations = cls.validate_plan(plan_dummy)
         if not is_valid:
             raise PolicyViolationError("; ".join(violations))
+
+    _requests_count: Dict[str, int] = {}
+
+    @classmethod
+    def record_request(cls, target_url: str) -> tuple[bool, str]:
+        current = cls._requests_count.get(target_url, 0)
+        if current >= settings.MAX_REQUESTS_PER_SCAN:
+            return False, f"Maximum request budget ({settings.MAX_REQUESTS_PER_SCAN}) exceeded for {target_url}."
+        cls._requests_count[target_url] = current + 1
+        return True, "Request permitted within budget."
+
+    @classmethod
+    def reset_budget(cls, target_url: str = ""):
+        if target_url:
+            cls._requests_count.pop(target_url, None)
+        else:
+            cls._requests_count.clear()
+
+PolicyEngine = ExploitPolicyEngine

@@ -10,17 +10,20 @@ from app.models import Scan, Finding, ScanScoreSnapshot
 from app.db import engine
 from app.core.events import event_bus
 from app.core.scoring import ScoringEngine
+from app.ai.interpreter import PlainEnglishInterpreter
 from app.scanners.headers import HeaderScanner
 from app.scanners.secrets import SecretScanner
 from app.scanners.dependencies import DependencyScanner
 from app.scanners.routes_static import RouteStaticScanner
 from app.scanners.baas_probes import BaaSProbeScanner
 from app.scanners.semgrep_adapter import SemgrepAdapter
+from app.config import settings
 
 class ScanOrchestrator:
     """
     Coordinates execution of all deterministic and integrated security engines,
     tracks transparent tool execution statuses (completed, skipped, failed, timeout),
+    attaches grounded plain-English explanations to every finding,
     persists normalized findings to DB, computes deterministic scores, and streams updates via SSE.
     """
 
@@ -44,6 +47,11 @@ class ScanOrchestrator:
             scan.status = "running"
             scan.started_at = datetime.now(timezone.utc)
             target_url = scan.target_url
+            if repo_dir is None:
+                if scan.demo_mode:
+                    repo_dir = settings.DEMO_WORKING_DIR
+                elif scan.repo_ref:
+                    repo_dir = Path(scan.repo_ref)
             session.add(scan)
             session.commit()
 
@@ -93,7 +101,12 @@ class ScanOrchestrator:
                 })
 
                 if status == "completed" and findings:
-                    # 3. Persist and stream each finding
+                    # 3. Attach deterministic plain-English explanations
+                    for f in findings:
+                        explanation = PlainEnglishInterpreter.generate_deterministic_explanation(f)
+                        f.explanation_json = json.dumps(explanation.model_dump())
+
+                    # 4. Persist and stream each finding
                     saved_findings = []
                     with Session(engine) as session:
                         for f in findings:
@@ -112,10 +125,11 @@ class ScanOrchestrator:
                             "severity": f.severity,
                             "confidence": f.confidence,
                             "location": f.location,
-                            "status": f.status
+                            "status": f.status,
+                            "explanation": json.loads(f.explanation_json or "{}")
                         })
 
-                    # 4. Stream updated score
+                    # 5. Stream updated score
                     current_score = ScoringEngine.calculate_score(all_findings)
                     await event_bus.publish(scan_id, "score_update", {
                         "score": current_score.score,
@@ -134,7 +148,7 @@ class ScanOrchestrator:
                     "error": str(e)
                 })
 
-        # 5. Complete scan and save snapshot + tool coverage report
+        # 6. Complete scan and save snapshot + tool coverage report
         score_breakdown = ScoringEngine.calculate_score(all_findings)
         with Session(engine) as session:
             scan = session.get(Scan, scan_id)
