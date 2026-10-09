@@ -5,10 +5,22 @@ from sqlmodel import SQLModel, Field, Relationship
 def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
+class Project(SQLModel, table=True):
+    __tablename__ = "projects"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str
+    owner_id: Optional[str] = Field(default=None, index=True) # UUID from Supabase Auth
+    created_at: datetime = Field(default_factory=utc_now)
+
+    scans: List["Scan"] = Relationship(back_populates="project")
+
+
 class Scan(SQLModel, table=True):
     __tablename__ = "scans"
 
     id: Optional[int] = Field(default=None, primary_key=True)
+    project_id: Optional[int] = Field(default=None, foreign_key="projects.id", index=True)
     target_url: str
     repo_ref: Optional[str] = None
     status: str = Field(default="pending")  # pending, running, completed, failed
@@ -19,6 +31,7 @@ class Scan(SQLModel, table=True):
     demo_mode: bool = Field(default=True)
     config_json: str = Field(default="{}")
 
+    project: Optional[Project] = Relationship(back_populates="scans")
     findings: List["Finding"] = Relationship(back_populates="scan")
     score_snapshots: List["ScanScoreSnapshot"] = Relationship(back_populates="scan")
     passports: List["Passport"] = Relationship(back_populates="scan")
@@ -77,11 +90,15 @@ class Passport(SQLModel, table=True):
     __tablename__ = "passports"
 
     id: Optional[int] = Field(default=None, primary_key=True)
-    scan_id: int = Field(foreign_key="scans.id", index=True)
-    payload_json: str
-    signature: str
+    scan_id: int = Field(foreign_key="scans.id", index=True, unique=True)
+    reference_id: str = Field(unique=True, index=True)
+    target_url: str
+    target_type: str
+    assessment_status: str
+    score: Optional[int] = None
+    finding_counts_json: str = Field(default="{}")
+    coverage_json: str = Field(default="{}")
     issued_at: datetime = Field(default_factory=utc_now)
-    expires_at: datetime
 
     scan: Optional[Scan] = Relationship(back_populates="passports")
 

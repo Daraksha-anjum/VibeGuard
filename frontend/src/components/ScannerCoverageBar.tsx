@@ -22,7 +22,7 @@ export const ScannerCoverageBar: React.FC<ScannerCoverageBarProps> = ({ coverage
   const getStatusBadge = (item?: ToolCoverageItem) => {
     if (!item) {
       return (
-        <span className="flex items-center gap-1 text-[11px] font-mono text-slate-500 bg-slate-900/50 px-2 py-0.5 rounded border border-slate-800">
+        <span className="flex items-center gap-1 text-[11px] font-mono text-text-muted bg-surface-raised px-2 py-0.5 rounded border border-surface-border">
           <Clock className="w-3 h-3" /> Queued
         </span>
       );
@@ -31,31 +31,31 @@ export const ScannerCoverageBar: React.FC<ScannerCoverageBarProps> = ({ coverage
     switch (item.status) {
       case 'completed':
         return (
-          <span className="flex items-center gap-1 text-[11px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/30 font-semibold">
+          <span className="flex items-center gap-1 text-[11px] font-mono text-sev-low-text bg-sev-low-bg px-2 py-0.5 rounded border border-sev-low-border font-semibold">
             <CheckCircle2 className="w-3 h-3" /> Completed ({item.findings_count} found)
           </span>
         );
       case 'skipped':
         return (
-          <span className="flex items-center gap-1 text-[11px] font-mono text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/30" title={item.error || 'Tool skipped'}>
+          <span className="flex items-center gap-1 text-[11px] font-mono text-sev-info-text bg-sev-info-bg px-2 py-0.5 rounded border border-sev-info-border" title={item.error || 'Tool skipped'}>
             <AlertCircle className="w-3 h-3" /> Skipped
           </span>
         );
       case 'timeout':
         return (
-          <span className="flex items-center gap-1 text-[11px] font-mono text-orange-400 bg-orange-500/10 px-2 py-0.5 rounded border border-orange-500/30">
+          <span className="flex items-center gap-1 text-[11px] font-mono text-sev-high-text bg-sev-high-bg px-2 py-0.5 rounded border border-sev-high-border">
             <Clock className="w-3 h-3" /> Timed Out ({item.duration_ms}ms)
           </span>
         );
       case 'failed':
         return (
-          <span className="flex items-center gap-1 text-[11px] font-mono text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded border border-rose-500/30" title={item.error || 'Engine failed'}>
+          <span className="flex items-center gap-1 text-[11px] font-mono text-sev-critical-text bg-sev-critical-bg px-2 py-0.5 rounded border border-sev-critical-border" title={item.error || 'Engine failed'}>
             <XCircle className="w-3 h-3" /> Failed
           </span>
         );
       default:
         return (
-          <span className="flex items-center gap-1 text-[11px] font-mono text-sky-400 bg-sky-500/10 px-2 py-0.5 rounded border border-sky-500/30 animate-pulse">
+          <span className="flex items-center gap-1 text-[11px] font-mono text-brand bg-brand/10 px-2 py-0.5 rounded border border-brand/30 animate-pulse">
             Running...
           </span>
         );
@@ -66,12 +66,12 @@ export const ScannerCoverageBar: React.FC<ScannerCoverageBarProps> = ({ coverage
     <div className="bg-surface border border-surface-border rounded-xl p-5 shadow-lg mb-6">
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
-          <Shield className="w-4 h-4 text-sky-400" />
-          <h3 className="text-xs font-bold text-white uppercase font-mono tracking-wider">
+          <Shield className="w-4 h-4 text-brand" />
+          <h3 className="text-xs font-bold text-text uppercase font-mono tracking-wider">
             Security Engine Execution Coverage
           </h3>
         </div>
-        <span className="text-[11px] font-mono text-slate-400">
+        <span className="text-[11px] font-mono text-text-muted">
           Transparent multi-engine audit status
         </span>
       </div>
@@ -82,26 +82,26 @@ export const ScannerCoverageBar: React.FC<ScannerCoverageBarProps> = ({ coverage
           return (
             <div
               key={key}
-              className="bg-slate-950/60 border border-slate-800 rounded-lg p-3 flex flex-col justify-between"
+              className="bg-surface-raised border border-surface-border rounded-lg p-3 flex flex-col justify-between"
             >
               <div className="flex items-start justify-between gap-2 mb-2">
                 <div>
-                  <h4 className="text-xs font-bold text-slate-200">{meta.label}</h4>
-                  <span className="text-[10px] font-mono text-slate-400 uppercase tracking-tight">
+                  <h4 className="text-xs font-bold text-text">{meta.label}</h4>
+                  <span className="text-[10px] font-mono text-text-muted uppercase tracking-tight">
                     {meta.type}
                   </span>
                 </div>
                 {item?.duration_ms ? (
-                  <span className="text-[10px] font-mono text-slate-400">{item.duration_ms}ms</span>
+                  <span className="text-[10px] font-mono text-text-muted">{item.duration_ms}ms</span>
                 ) : null}
               </div>
 
-              <div className="flex items-center justify-between pt-1 border-t border-slate-900">
+              <div className="flex items-center justify-between pt-1 border-t border-surface-border mt-1">
                 {getStatusBadge(item)}
                 {item?.error && (
                   <div className="group relative">
-                    <Info className="w-3.5 h-3.5 text-slate-500 cursor-help" />
-                    <div className="absolute right-0 bottom-5 hidden group-hover:block w-64 bg-slate-900 border border-slate-700 text-slate-300 text-[11px] p-2 rounded shadow-xl z-50 pointer-events-none">
+                    <Info className="w-3.5 h-3.5 text-text-muted cursor-help" />
+                    <div className="absolute right-0 bottom-5 hidden group-hover:block w-64 bg-surface border border-surface-border text-text-secondary text-[11px] p-2 rounded shadow-xl z-50 pointer-events-none">
                       {item.error}
                     </div>
                   </div>

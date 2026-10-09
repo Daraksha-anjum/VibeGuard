@@ -2,9 +2,84 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-  color-scheme: dark;
+@layer base {
+  :root {
+    --background: #F8FAFC;
+    --surface: #FFFFFF;
+    --surface-raised: #F1F5F9;
+    --surface-border: #E2E8F0;
+    
+    --brand: #0D9488;
+    --brand-hover: #0F766E;
+    
+    --text: #0F172A;
+    --text-secondary: #334155;
+    --text-muted: #64748b;
+    
+    /* Semantic finding states (light) */
+    --sev-critical-bg: #FEE2E2;
+    --sev-critical-border: #FCA5A5;
+    --sev-critical-text: #991B1B;
+    
+    --sev-high-bg: #FFEDD5;
+    --sev-high-border: #FDBA74;
+    --sev-high-text: #9A3412;
+    
+    --sev-medium-bg: #FEF3C7;
+    --sev-medium-border: #FCD34D;
+    --sev-medium-text: #92400E;
+    
+    --sev-low-bg: #D1FAE5;
+    --sev-low-border: #6EE7B7;
+    --sev-low-text: #065F46;
+
+    --sev-info-bg: #F1F5F9;
+    --sev-info-border: #CBD5E1;
+    --sev-info-text: #475569;
+  }
+
+  .dark {
+    --background: #0F172A;
+    --surface: #1E293B;
+    --surface-raised: #334155;
+    --surface-border: #475569;
+    
+    --brand: #2DD4BF;
+    --brand-hover: #5EEAD4;
+    
+    --text: #F8FAFC;
+    --text-secondary: #CBD5E1;
+    --text-muted: #94A3B8;
+    
+    /* Semantic finding states (dark) */
+    --sev-critical-bg: #7F1D1D;
+    --sev-critical-border: #DC2626;
+    --sev-critical-text: #FCA5A5;
+    
+    --sev-high-bg: #7C2D12;
+    --sev-high-border: #EA580C;
+    --sev-high-text: #FDBA74;
+    
+    --sev-medium-bg: #78350F;
+    --sev-medium-border: #D97706;
+    --sev-medium-text: #FCD34D;
+    
+    --sev-low-bg: #064E3B;
+    --sev-low-border: #10B981;
+    --sev-low-text: #6EE7B7;
+
+    --sev-info-bg: #334155;
+    --sev-info-border: #475569;
+    --sev-info-text: #CBD5E1;
+  }
+}
+
+body {
+  background-color: var(--background);
+  color: var(--text);
+  font-family: 'Inter', 'Geist', system-ui, sans-serif;
+  transition: background-color 0.3s ease, color 0.3s ease;
+  scroll-behavior: smooth;
 }
 
 code, pre, .font-mono {
@@ -17,12 +92,24 @@ code, pre, .font-mono {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #090d16;
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #334155;
+  background: var(--surface-border);
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+  background: var(--text-muted);
+}
+
+@media print {
+  @page {
+    size: landscape;
+    margin: 1cm;
+  }
+  
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
 }

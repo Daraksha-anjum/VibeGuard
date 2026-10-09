@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     DEMO_WORKING_DIR: Path = DEMO_TARGET_DIR / "working"
     
     # Database
+    DATABASE_URL: Optional[str] = None
     SQLITE_DB_PATH: str = str(BACKEND_DIR / "vibeguard.db")
     
     # Safety & Policy Defaults

@@ -126,11 +126,14 @@ class ScanOrchestrator:
                             "confidence": f.confidence,
                             "location": f.location,
                             "status": f.status,
+                            "is_exploit_proven": False,
                             "explanation": json.loads(f.explanation_json or "{}")
                         })
 
                     # 5. Stream updated score
-                    current_score = ScoringEngine.calculate_score(all_findings)
+                    checks_tot = len(self.scanners)
+                    checks_rn = sum(1 for v in tool_coverage_report.values() if v.get("status") == "completed")
+                    current_score = ScoringEngine.calculate_score(all_findings, checks_total=checks_tot, checks_run=checks_rn)
                     await event_bus.publish(scan_id, "score_update", {
                         "score": current_score.score,
                         "counts": current_score.counts_by_confidence
@@ -149,7 +152,12 @@ class ScanOrchestrator:
                 })
 
         # 6. Complete scan and save snapshot + tool coverage report
-        score_breakdown = ScoringEngine.calculate_score(all_findings)
+        checks_tot = len(self.scanners)
+        checks_rn = sum(1 for v in tool_coverage_report.values() if v.get("status") == "completed")
+        score_breakdown = ScoringEngine.calculate_score(all_findings, checks_total=checks_tot, checks_run=checks_rn)
+        passport_created = False
+        passport_id = None
+        
         with Session(engine) as session:
             scan = session.get(Scan, scan_id)
             if scan:
@@ -172,12 +180,53 @@ class ScanOrchestrator:
                     counts_json=json.dumps(score_breakdown.counts_by_confidence)
                 )
                 session.add(snapshot)
-                session.commit()
+                
+                from app.models import Passport
+                existing_passport = session.exec(select(Passport).where(Passport.scan_id == scan_id)).first()
+                if not existing_passport:
+                    is_complete = checks_rn == checks_tot
+                    assessment_status = "ASSESSMENT COMPLETE" if is_complete else "ASSESSMENT INCOMPLETE"
+                    target_type = "demo" if scan.demo_mode else ("git_repo" if scan.repo_ref else "deployed_url")
+                    
+                    new_passport = Passport(
+                        scan_id=scan_id,
+                        reference_id=f"VGP-{datetime.now(timezone.utc).year}-{scan_id:04d}",
+                        target_url=scan.target_url,
+                        target_type=target_type,
+                        assessment_status=assessment_status,
+                        score=score_breakdown.score,
+                        finding_counts_json=json.dumps({
+                            "critical": len([f for f in all_findings if f.severity == "critical"]),
+                            "high": len([f for f in all_findings if f.severity == "high"]),
+                            "medium": len([f for f in all_findings if f.severity == "medium"]),
+                            "low": len([f for f in all_findings if f.severity == "low"])
+                        }),
+                        coverage_json=json.dumps({
+                            "executed": checks_rn,
+                            "total": checks_tot,
+                            "tool_coverage": tool_coverage_report
+                        })
+                    )
+                    session.add(new_passport)
+                    session.commit()
+                    session.refresh(new_passport)
+                    passport_created = True
+                    passport_id = new_passport.id
+                else:
+                    session.commit()
+                    passport_id = existing_passport.id
 
         await event_bus.publish(scan_id, "scan_complete", {
             "scan_id": scan_id,
             "status": "completed",
             "findings_count": len(all_findings),
             "final_score": score_breakdown.score,
-            "tool_coverage": tool_coverage_report
+            "tool_coverage": tool_coverage_report,
+            "passport_id": passport_id
         })
+        
+        if passport_created:
+            await event_bus.publish(scan_id, "passport_ready", {
+                "scan_id": scan_id,
+                "passport_id": passport_id
+            })

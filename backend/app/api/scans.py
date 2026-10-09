@@ -94,7 +94,13 @@ async def get_scan_findings(scan_id: int, session: Session = Depends(get_session
     if not scan:
         raise HTTPException(status_code=404, detail="Scan not found")
     findings = session.exec(select(Finding).where(Finding.scan_id == scan_id)).all()
-    return findings
+    results = []
+    for f in findings:
+        from app.models import ExploitRun
+        runs = session.exec(select(ExploitRun).where(ExploitRun.finding_id == f.id)).all()
+        is_proven = any(r.outcome == "reproduced" for r in runs)
+        results.append(FindingRead(**f.model_dump(), is_exploit_proven=is_proven))
+    return results
 
 @router.get("/{scan_id}/score", response_model=ScoreBreakdown)
 async def get_scan_score(scan_id: int, session: Session = Depends(get_session)):
@@ -102,4 +108,14 @@ async def get_scan_score(scan_id: int, session: Session = Depends(get_session)):
     if not scan:
         raise HTTPException(status_code=404, detail="Scan not found")
     findings = session.exec(select(Finding).where(Finding.scan_id == scan_id)).all()
-    return ScoringEngine.calculate_score(findings)
+    
+    try:
+        config = json.loads(scan.config_json or "{}")
+    except Exception:
+        config = {}
+        
+    tool_coverage = config.get("tool_coverage", {})
+    checks_total = len(tool_coverage) if tool_coverage else 0
+    checks_run = sum(1 for v in tool_coverage.values() if v.get("status") == "completed") if tool_coverage else 0
+    
+    return ScoringEngine.calculate_score(findings, checks_total=checks_total, checks_run=checks_run)

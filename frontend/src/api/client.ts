@@ -1,6 +1,6 @@
 import { Scan, Finding, ScoreBreakdown, HealthStatus } from '../types';
 
-const API_BASE = 'http://localhost:8000';
+export const API_BASE = 'http://localhost:8000';
 
 export async function fetchHealth(): Promise<HealthStatus> {
   const res = await fetch(`${API_BASE}/health`);
@@ -16,25 +16,57 @@ export async function createScan(targetUrl: string, demoMode: boolean = true): P
   return res.json();
 }
 
+export async function createGitScan(targetUrl: string): Promise<Scan> {
+  const formData = new FormData();
+  formData.append('target_url', targetUrl);
+  const res = await fetch(`${API_BASE}/api/repos/ingest-git`, {
+    method: 'POST',
+    body: formData
+  });
+  return res.json();
+}
+
+export async function createZipScan(file: File): Promise<Scan> {
+  const formData = new FormData();
+  formData.append('file', file);
+  const res = await fetch(`${API_BASE}/api/repos/ingest-zip`, {
+    method: 'POST',
+    body: formData
+  });
+  return res.json();
+}
+
 export async function runScan(scanId: number): Promise<Scan> {
   const res = await fetch(`${API_BASE}/api/scans/${scanId}/run`, {
     method: 'POST'
   });
+  if (!res.ok) {
+    throw new Error(`Failed to run scan: ${res.statusText}`);
+  }
   return res.json();
 }
 
 export async function getScan(scanId: number): Promise<Scan> {
   const res = await fetch(`${API_BASE}/api/scans/${scanId}`);
+  if (!res.ok) {
+    throw new Error(`Failed to get scan: ${res.statusText}`);
+  }
   return res.json();
 }
 
 export async function getFindings(scanId: number): Promise<Finding[]> {
   const res = await fetch(`${API_BASE}/api/scans/${scanId}/findings`);
+  if (!res.ok) {
+    throw new Error(`Failed to fetch findings: ${res.statusText}`);
+  }
   return res.json();
 }
 
 export async function getScore(scanId: number): Promise<ScoreBreakdown> {
   const res = await fetch(`${API_BASE}/api/scans/${scanId}/score`);
+  if (!res.ok) {
+    throw new Error(`Failed to fetch score: ${res.statusText}`);
+  }
   return res.json();
 }
 

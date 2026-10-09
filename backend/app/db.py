@@ -12,6 +12,7 @@ engine = create_engine(
 
 def init_db():
     os.makedirs(os.path.dirname(settings.SQLITE_DB_PATH), exist_ok=True)
+    from app import models  # Ensure all models are registered
     SQLModel.metadata.create_all(engine)
 
 def get_session():

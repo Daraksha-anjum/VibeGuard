@@ -27,7 +27,7 @@ class ScoringEngine:
     """
 
     @classmethod
-    def calculate_score(cls, findings: List[Finding], checks_total: int = 14, checks_run: int = 14) -> ScoreBreakdown:
+    def calculate_score(cls, findings: List[Finding], checks_total: int = 0, checks_run: int = 0) -> ScoreBreakdown:
         score = 100.0
         deductions_dict: Dict[str, int] = {}
         counts_by_severity = {"critical": 0, "high": 0, "medium": 0, "low": 0, "info": 0}

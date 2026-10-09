@@ -41,6 +41,7 @@ export interface Finding {
   explanation_json?: string | null;
   cwe?: string | null;
   fix_json?: string | null;
+  is_exploit_proven?: boolean;
 }
 
 export interface ToolCoverageItem {

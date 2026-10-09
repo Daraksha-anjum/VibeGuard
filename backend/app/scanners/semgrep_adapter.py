@@ -158,20 +158,33 @@ class SemgrepAdapter(BaseScanner):
         ]
 
         try:
-            res = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                timeout=self.timeout_seconds,
-                check=False
+            import asyncio
+            proc = await asyncio.create_subprocess_exec(
+                *cmd,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
             )
-            raw_stdout = res.stdout
-            if not raw_stdout.strip() and res.stderr:
-                return [], "failed", f"Semgrep error: {res.stderr[:200]}"
+            
+            try:
+                stdout_data, stderr_data = await asyncio.wait_for(
+                    proc.communicate(), timeout=self.timeout_seconds
+                )
+            except asyncio.TimeoutError:
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
+                # wait for process to actually terminate so we don't leave zombies
+                await proc.wait()
+                return [], "timeout", f"Semgrep execution timed out after {self.timeout_seconds}s"
+                
+            raw_stdout = stdout_data.decode("utf-8", errors="replace")
+            raw_stderr = stderr_data.decode("utf-8", errors="replace")
+            
+            if not raw_stdout.strip() and raw_stderr:
+                return [], "failed", f"Semgrep error: {raw_stderr[:200]}"
 
             return self.parse_semgrep_json(raw_stdout, scan_id)
 
-        except subprocess.TimeoutExpired:
-            return [], "timeout", f"Semgrep execution timed out after {self.timeout_seconds}s"
         except Exception as ex:
             return [], "failed", f"Semgrep execution failed: {str(ex)}"

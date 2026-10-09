@@ -99,9 +99,26 @@ async def test_semgrep_missing_executable():
 
 @pytest.mark.asyncio
 async def test_semgrep_timeout_handling():
+    import asyncio
     adapter = SemgrepAdapter(timeout_seconds=0.01)
+    
+    mock_proc = MagicMock()
+    mock_proc.communicate = MagicMock()
+    mock_proc.kill = MagicMock()
+    
+    async def mock_wait():
+        pass
+    mock_proc.wait = mock_wait
+    
+    async def mock_create_subprocess_exec(*args, **kwargs):
+        return mock_proc
+        
+    async def mock_wait_for(*args, **kwargs):
+        raise asyncio.TimeoutError()
+        
     with patch.object(SemgrepAdapter, "find_executable", return_value="fake_semgrep"), \
-         patch("subprocess.run", side_effect=subprocess.TimeoutExpired(cmd="semgrep", timeout=0.01)):
+         patch("asyncio.create_subprocess_exec", side_effect=mock_create_subprocess_exec), \
+         patch("asyncio.wait_for", side_effect=mock_wait_for):
         findings, status, err = await adapter.scan_with_status(scan_id=10, repo_dir=Path("."))
         assert status == "timeout"
         assert len(findings) == 0

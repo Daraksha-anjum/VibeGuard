@@ -4,7 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.db import init_db
-from app.api import health, scans, stream, exploits, patches
+from app.api import health, scans, stream, exploits, patches, repos, reports, passports
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -34,6 +34,9 @@ app.include_router(scans.router)
 app.include_router(stream.router)
 app.include_router(exploits.router)
 app.include_router(patches.router)
+app.include_router(repos.router)
+app.include_router(reports.router)
+app.include_router(passports.router)
 
 @app.get("/")
 async def root():

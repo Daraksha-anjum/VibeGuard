@@ -35,6 +35,7 @@ class FindingRead(BaseModel):
     explanation_json: Optional[str] = None
     cwe: Optional[str] = None
     fix_json: Optional[str] = None
+    is_exploit_proven: bool = False
 
 class ExploitStep(BaseModel):
     step_number: int
@@ -100,28 +101,17 @@ class ScoreBreakdown(BaseModel):
     checks_total: int = 0
     checks_run: int = 0
 
-class PassportPayload(BaseModel):
-    app_url: str
-    commit_hash: Optional[str] = "local-demo-target"
-    issued_at: str
-    expires_at: str
-    score: int
-    counts: Dict[str, int]
-    checks_executed: List[str]
-    passed_checks: List[str]
-    failed_checks: List[str]
-    not_tested: List[str]
-    demo_status: str
-    limitations: str
-
 class PassportRead(BaseModel):
     id: int
     scan_id: int
-    payload: PassportPayload
-    signature: str
+    reference_id: str
+    target_url: str
+    target_type: str
+    assessment_status: str
+    score: Optional[int] = None
+    finding_counts_json: str
+    coverage_json: str
     issued_at: datetime
-    expires_at: datetime
-    is_valid: bool = True
 
 class HealthResponse(BaseModel):
     status: str

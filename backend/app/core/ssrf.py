@@ -12,6 +12,9 @@ class SSRFGuard:
 
     @classmethod
     def _is_ip_blocked(cls, ip: ipaddress.IPv4Address | ipaddress.IPv6Address, hostname: str, allow_demo_target: bool) -> tuple[bool, str]:
+        if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+            ip = ip.ipv4_mapped
+
         ip_str = str(ip)
         # Check for cloud metadata addresses (e.g., 169.254.169.254)
         if ip_str in ("169.254.169.254", "fd00:ec2::254"):
@@ -21,6 +24,8 @@ class SSRFGuard:
             if not (allow_demo_target and hostname in settings.DEMO_ALLOWLISTED_HOSTS):
                 return True, f"Blocked loopback address: {ip_str}"
             return False, "Allowlisted local loopback."
+        elif getattr(ip, "is_unspecified", False):
+            return True, f"Blocked unspecified address: {ip_str}"
         elif ip.is_private:
             return True, f"Blocked private network address: {ip_str}"
         elif ip.is_link_local:
