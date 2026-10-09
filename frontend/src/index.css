@@ -2,9 +2,43 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-  color-scheme: dark;
+@layer base {
+  :root {
+    --background: #F7F9FC;
+    --surface: #FFFFFF;
+    --surface-raised: #F8FAFC;
+    --surface-border: #E2E8F0;
+    --brand: #159B72;
+    --brand-soft: #E7F7F0;
+    --brand-blue: #173F68;
+    --text: #172B3A;
+    --text-muted: #64748b;
+    
+    --critical: #DC2626;
+    --high: #EA580C;
+    --medium: #D97706;
+    --low: #64748b;
+  }
+
+  .dark {
+    --background: #0B1220;
+    --surface: #111C2E;
+    --surface-raised: #1E293B;
+    --surface-border: #263449;
+    --brand: #20B486;
+    --brand-soft: rgba(32, 180, 134, 0.15);
+    --brand-blue: #315B91;
+    --text: #E5EDF7;
+    --text-muted: #94A3B8;
+  }
+}
+
+body {
+  background-color: var(--background);
+  color: var(--text);
+  font-family: 'Inter', 'Geist', system-ui, sans-serif;
+  transition: background-color 0.3s ease, color 0.3s ease;
+  scroll-behavior: smooth;
 }
 
 code, pre, .font-mono {
@@ -17,12 +51,12 @@ code, pre, .font-mono {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #090d16;
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #334155;
+  background: var(--surface-border);
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+  background: var(--text-muted);
 }
